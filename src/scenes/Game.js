@@ -157,30 +157,33 @@ export class Game extends Phaser.Scene {
         this.hiddenInput.id = 'mobile-keyboard-proxy';
 
         document.body.appendChild(this.hiddenInput);
+        this.hiddenInput.value = ' '; // Initialize with placeholder to ensure backspace always triggers events
 
         // Relay events to the existing handleInput
         this.hiddenInput.addEventListener('keydown', (e) => {
-            // Only relay Backspace and Enter via keydown to avoid double-triggers
-            // on mobile browsers that might send both keydown and input events.
-            if (e.keyCode === Phaser.Input.Keyboard.KeyCodes.BACKSPACE ||
-                e.keyCode === Phaser.Input.Keyboard.KeyCodes.ENTER) {
+            // Keep Enter handling via keydown
+            if (e.keyCode === Phaser.Input.Keyboard.KeyCodes.ENTER) {
                 this.handleInput(e);
             }
         });
 
         this.hiddenInput.addEventListener('input', (e) => {
-            // For actual text input on mobile
-            if (e.data) {
+            // Handle Backspace via inputType detection (reliable on mobile)
+            if (e.inputType === 'deleteContentBackward') {
+                this.handleInput({
+                    keyCode: Phaser.Input.Keyboard.KeyCodes.BACKSPACE,
+                    preventDefault: () => { }
+                });
+            } else if (e.data) {
                 const char = e.data.toUpperCase();
-                // We use a simplified event object for alphabetical keys
                 this.handleInput({
                     keyCode: char.charCodeAt(0),
                     key: char,
                     preventDefault: () => { }
                 });
-                // Reset input value to keep it empty for next input
-                this.hiddenInput.value = '';
             }
+            // Always reset to placeholder
+            this.hiddenInput.value = ' ';
         });
 
         // Clean up on scene shutdown
