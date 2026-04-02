@@ -21,7 +21,6 @@ export class Game extends Phaser.Scene {
         this.combo = 1;
         this.wordCount = 0;
         this.buffer = '';
-        this.consecutiveWrong = 0;
         this.isGameOver = false;
     }
 
@@ -170,7 +169,6 @@ export class Game extends Phaser.Scene {
     submitWord() {
         if (this.wordValidator.isValid(this.buffer)) {
             // Success!
-            this.consecutiveWrong = 0;
             const word = this.buffer.toUpperCase();
             const points = word.length * 10 * this.combo; // Reverting to original multiplier for better feedback
             this.score += points;
@@ -214,17 +212,8 @@ export class Game extends Phaser.Scene {
             }
         } else {
             // Failure! Reset combo to 1x
-            this.consecutiveWrong++;
             this.combo = 1;
-
-            // If too many wrong, play special sound
-            if (this.consecutiveWrong >= 3) {
-                const soundKey = Phaser.Math.Between(1, 2) === 1 ? 'muchWrong1' : 'muchWrong2';
-                this.sound.play(soundKey);
-                this.consecutiveWrong = 0; // Reset after playing special feedback
-            } else {
-                this.sound.play('wrong');
-            }
+            this.sound.play('wrong');
 
             // Shake screen
             this.cameras.main.shake(200, 0.01);
