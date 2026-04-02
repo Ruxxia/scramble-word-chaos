@@ -112,6 +112,26 @@ export class Game extends Phaser.Scene {
 
         // Bind keyboard input globally
         this.input.keyboard.on('keydown', this.handleInput, this);
+
+        // Mobile Keyboard Proxy
+        this.createHiddenInput();
+
+        // Canvas focus trigger for mobile
+        this.input.on('pointerdown', () => {
+            if (this.hiddenInput) {
+                this.hiddenInput.focus();
+                // If it was already focused, this might reopen it
+            }
+        });
+
+        // Mobile help text
+        if (!this.sys.game.device.os.desktop) {
+            this.add.text(640, 600, 'Ketuk layar untuk mengetik', {
+                fontFamily: 'Arial',
+                fontSize: '20px',
+                color: '#aaaaaa'
+            }).setOrigin(0.5);
+        }
     }
 
     createGlassPanel(x, y, width, height) {
@@ -121,6 +141,55 @@ export class Game extends Phaser.Scene {
         graphics.lineStyle(2, 0xffffff, 0.3);
         graphics.strokeRoundedRect(x, y, width, height, 16);
         return graphics;
+    }
+
+    createHiddenInput() {
+        // Create hidden element to trigger mobile keyboard
+        this.hiddenInput = document.createElement('input');
+        this.hiddenInput.type = 'text';
+        this.hiddenInput.style.position = 'absolute';
+        this.hiddenInput.style.top = '-100px';
+        this.hiddenInput.style.left = '-100px';
+        this.hiddenInput.style.opacity = '0';
+        this.hiddenInput.style.width = '1px';
+        this.hiddenInput.style.height = '1px';
+        this.hiddenInput.style.fontSize = '16px'; // Prevent zoom on iOS
+        this.hiddenInput.id = 'mobile-keyboard-proxy';
+
+        document.body.appendChild(this.hiddenInput);
+
+        // Relay events to the existing handleInput
+        this.hiddenInput.addEventListener('keydown', (e) => {
+            // Only relay Backspace and Enter via keydown to avoid double-triggers
+            // on mobile browsers that might send both keydown and input events.
+            if (e.keyCode === Phaser.Input.Keyboard.KeyCodes.BACKSPACE ||
+                e.keyCode === Phaser.Input.Keyboard.KeyCodes.ENTER) {
+                this.handleInput(e);
+            }
+        });
+
+        this.hiddenInput.addEventListener('input', (e) => {
+            // For actual text input on mobile
+            if (e.data) {
+                const char = e.data.toUpperCase();
+                // We use a simplified event object for alphabetical keys
+                this.handleInput({
+                    keyCode: char.charCodeAt(0),
+                    key: char,
+                    preventDefault: () => { }
+                });
+                // Reset input value to keep it empty for next input
+                this.hiddenInput.value = '';
+            }
+        });
+
+        // Clean up on scene shutdown
+        this.events.once('shutdown', () => {
+            if (this.hiddenInput) {
+                this.hiddenInput.remove();
+                this.hiddenInput = null;
+            }
+        });
     }
 
     handleInput(event) {
